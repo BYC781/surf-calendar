@@ -85,9 +85,18 @@ def test_full_build_produces_valid_ics(tmp_path, monkeypatch):
     assert str(first["UID"]) == "zhongjiao-20261228@surf-calendar"
     assert first.decoded("DTSTART") == day0
     desc = str(first["DESCRIPTION"])
-    for s in ("ECMWF: 1.2m / 10.0s / 北北東 30°", "GFS: 6.0kt（陣風 12kt）/ 南南西 200°", "共識", "產生時間", "離岸風"):
-        assert s in desc
-    assert "DWD" not in desc and "潮汐" not in desc
+    assert desc.splitlines()[:-1] == [  # 德國模式資料全空要顯示「—」；沒潮汐就不寫潮汐
+        "早 ★★★★★ 浪 1.2m 10秒 北北東｜風 6kt 南南西 離岸",
+        "午 ★★★★★ 浪 1.2m 10秒 北北東｜風 6kt 南南西 離岸",
+        "",
+        "各家浪高（早／午）",
+        "ECMWF 1.2／1.2 · 法國 —／— · 德國 —／— · GFS —／—",
+        "各家風速（早／午，kt）",
+        "ECMWF 6南／6南 · GFS 6南／6南 · ICON —／— · JMA —／—",
+        "模式意見：浪一致、風一致",
+        "",
+    ]
+    assert desc.splitlines()[-1].startswith("更新 ")
     outlook_ev = events[-1]
     assert str(outlook_ev["SUMMARY"]) == "📅 下週天氣展望"
     assert outlook_ev.decoded("DTSTART") == day0 and outlook_ev.decoded("DTEND") == day0 + timedelta(days=7)
@@ -110,3 +119,33 @@ def test_real_spots_file_is_valid():
         lo, hi = s["wave_height"]
         assert 0 < lo < hi and s["min_period"] > 0 and s.get("tide") in (None, "low", "mid", "high")
         assert all(0 <= d < 360 for d in s["swell_dir"] + s["offshore_wind"])
+
+
+def test_describe_matches_approved_format():
+    """業主核定的描述範例。"""
+    def win(stars, c, waves, winds, tide):
+        return {"stars": stars, "consensus": c, "waves": waves, "winds": winds, "tide": tide}
+    day = {"date": date(2026, 12, 27), "tide_extremes": [], "windows": {
+        "早": win(4, {"h": 0.9, "p": 8.4, "wave_dir": 61, "kt": 3.0, "wind_dir": 225, "gust": 5},
+                  {"ecmwf_wam": (1.2, 8, 60), "meteofrance_wave": (1.0, 8, 60), "dwd_gwam": (0.8, 8, 60), "ncep_gfswave016": (0.7, 8, 60)},
+                  {"ecmwf_ifs025": (4, 270, 6), "gfs_seamless": (1, 180, 2), "icon_seamless": (3, 225, 5), "jma_seamless": (7, 90, None),
+                   "gem_seamless": (30, 0, 40)},  # 沒列出的模式不影響模式意見
+                  (0.5, "漲潮")),
+        "午": win(3, {"h": 0.8, "p": 7.8, "wave_dir": 75, "kt": 3.9, "wind_dir": 123, "gust": 6},
+                  {"ecmwf_wam": (1.0, 8, 60), "meteofrance_wave": (0.8, 8, 60), "dwd_gwam": (0.7, 8, 60), "ncep_gfswave016": (0.6, 8, 60)},
+                  {"ecmwf_ifs025": (2, 90, 3), "gfs_seamless": (3, 135, 4), "icon_seamless": (3, 135, 4), "jma_seamless": (8, 135, None)},
+                  (0.05, "退潮")),
+    }}
+    spot = dict(SPOT, offshore_wind=[240, 330])
+    assert build.describe(spot, day, datetime(2026, 12, 27, 4, 30)) == "\n".join([
+        "早 ★★★★☆ 浪 0.9m 8秒 東北東｜風 3kt 西南 側風｜漲潮",
+        "午 ★★★☆☆ 浪 0.8m 8秒 東北東｜風 4kt 東南東 向岸｜乾潮",
+        "",
+        "各家浪高（早／午）",
+        "ECMWF 1.2／1.0 · 法國 1.0／0.8 · 德國 0.8／0.7 · GFS 0.7／0.6",
+        "各家風速（早／午，kt）",
+        "ECMWF 4西／2東 · GFS 1南／3東南 · ICON 3西南／3東南 · JMA 7東／8東南",
+        "模式意見：浪一致、風分歧",
+        "",
+        "更新 12/27 04:30",
+    ])

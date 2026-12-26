@@ -80,41 +80,69 @@ def star_str(n):
     return "－－" if n is None else "★" * n + "☆" * (5 - n)
 
 
-def _dir(deg):
-    return "—" if deg is None else f"{score.dir_name(deg)} {deg}°"
+SHOWN_WIND = ("ecmwf_ifs025", "gfs_seamless", "icon_seamless", "jma_seamless")  # 描述只列這幾家，共識仍用全部模式
 
 
-def _num(x, unit):
-    return "—" if x is None else f"{x}{unit}"
+def tide_word(level, trend):
+    return "乾潮" if level <= 0.1 else "滿潮" if level >= 0.9 else trend
+
+
+def agreement(day):
+    """模式意見：兩個時段都一致才算一致。
+    浪：各家浪高最大減最小 ≤ 0.5m（業主核定範例 1.2 vs 0.7 算一致）。
+    風（只看描述列出的四家）：風速差 ≤ 5kt，且風速 ≥ 5kt 的模式之間風向差 ≤ 45°（微風時風向沒意義，不比）。"""
+    wave_ok = wind_ok = True
+    for w in day["windows"].values():
+        hs = [h for h, _, _ in w["waves"].values() if h is not None]
+        if hs and max(hs) - min(hs) > 0.5:
+            wave_ok = False
+        winds = [w["winds"][m] for m in SHOWN_WIND if m in w["winds"] and w["winds"][m][0] is not None]
+        kts = [kt for kt, _, _ in winds]
+        dirs = [d for kt, d, _ in winds if kt >= 5 and d is not None]
+        if (kts and max(kts) - min(kts) > 5) or any(score.angdiff(a, b) > 45 for a in dirs for b in dirs):
+            wind_ok = False
+    return f"模式意見：浪{'一致' if wave_ok else '分歧'}、風{'一致' if wind_ok else '分歧'}"
 
 
 def describe(spot, day, generated):
     lines = []
-    for name, (h0, h1) in WINDOWS.items():
-        w = day["windows"][name]
-        lines.append(f"【{name} {h0:02d}–{h1:02d}】{star_str(w['stars'])}")
+    for name, w in day["windows"].items():
         c = w["consensus"]
         if not c:
-            lines += ["無模式資料", ""]
+            lines.append(f"{name} {star_str(w['stars'])} 無資料")
             continue
-        kind = score.WIND_KIND[score.wind_kind(c["wind_dir"], spot["offshore_wind"])] if c["wind_dir"] is not None else ""
-        lines.append(f"共識（中位數）：浪 {_num(c['h'], 'm')} / {_num(c['p'], 's')} / {_dir(c['wave_dir'])}｜"
-                     f"風 {_num(c['kt'], 'kt')} / {_dir(c['wind_dir'])} {kind}")
+        wave = f"浪 {c['h']}m"
+        if c["p"] is not None:
+            wave += f" {round(c['p'])}秒"
+        if c["wave_dir"] is not None:
+            wave += f" {score.dir_name(c['wave_dir'])}"
+        wind = "風 —" if c["kt"] is None else f"風 {round(c['kt'])}kt"
+        if c["kt"] is not None and c["wind_dir"] is not None:
+            kind = score.WIND_KIND[score.wind_kind(c["wind_dir"], spot["offshore_wind"])]
+            wind += f" {score.dir_name(c['wind_dir'])} {kind}"
         level, trend = w["tide"]
-        if level is not None:
-            lines.append(f"潮汐：{trend}，潮位 {round(level * 100)}%（0%=乾潮 100%=滿潮）")
-        lines.append("浪（各模式）：")
-        lines += [f"  {sources.WAVE_MODELS[m]}: {_num(h, 'm')} / {_num(p, 's')} / {_dir(dr)}"
-                  for m, (h, p, dr) in w["waves"].items()]
-        lines.append("風（各模式）：")
-        lines += [f"  {sources.WIND_MODELS[m]}: {_num(kt, 'kt')}（陣風 {_num(g, 'kt')}）/ {_dir(dr)}"
-                  for m, (kt, dr, g) in w["winds"].items()]
-        lines.append("")
-    if day["tide_extremes"]:
-        lines.append("潮汐預報：" + "、".join(
-            f"{k} {t:%H:%M}" + (f"（{cm:+}cm）" if isinstance(cm, (int, float)) else "") for t, k, cm in day["tide_extremes"]))
-    lines.append(f"產生時間：{generated:%Y-%m-%d %H:%M}（台北）")
-    lines.append("資料：Open-Meteo 多模式預報" + ("、中央氣象署潮汐預報" if day["tide_extremes"] else "") + "。星等為規則計算，僅供參考。")
+        tide = f"｜{tide_word(level, trend)}" if level is not None else ""
+        lines.append(f"{name} {star_str(w['stars'])} {wave}｜{wind}{tide}")
+    names = list(day["windows"])
+
+    def per_model(models, key, fmt):
+        cells = []
+        for m, label in models:
+            vals = [day["windows"][n][key].get(m) for n in names]
+            cells.append(f"{label} " + "／".join(fmt(v) if v and v[0] is not None else "—" for v in vals))
+        return " · ".join(cells)
+
+    lines += [
+        "",
+        f"各家浪高（{'／'.join(names)}）",
+        per_model(sources.WAVE_MODELS.items(), "waves", lambda v: f"{v[0]:.1f}"),
+        f"各家風速（{'／'.join(names)}，kt）",
+        per_model([(m, sources.WIND_MODELS[m]) for m in SHOWN_WIND], "winds",
+                  lambda v: f"{round(v[0])}" + (score.dir8(v[1]) if v[1] is not None else "")),
+        agreement(day),
+        "",
+        f"更新 {generated.month}/{generated.day} {generated:%H:%M}",
+    ]
     return "\n".join(lines)
 
 

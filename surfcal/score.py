@@ -3,11 +3,16 @@ import math
 from statistics import median
 
 DIRS = "北 北北東 東北 東北東 東 東南東 東南 南南東 南 南南西 西南 西南西 西 西北西 西北 北北西".split()
-WIND_KIND = {"offshore": "離岸風", "cross": "側風", "onshore": "向岸風"}
+DIRS8 = "北 東北 東 東南 南 西南 西 西北".split()
+WIND_KIND = {"offshore": "離岸", "cross": "側風", "onshore": "向岸"}
 
 
 def dir_name(deg):
     return DIRS[round(deg / 22.5) % 16]
+
+
+def dir8(deg):
+    return DIRS8[round(deg / 45) % 8]
 
 
 def angdiff(a, b):

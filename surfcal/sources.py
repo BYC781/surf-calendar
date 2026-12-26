@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 TPE = timezone(timedelta(hours=8))
 
 # 模式代碼 → 顯示名稱。只列出實測在台灣有資料的模式（2026-12 檢查）。
-WAVE_MODELS = {"ecmwf_wam": "ECMWF", "meteofrance_wave": "MeteoFrance", "dwd_gwam": "DWD", "ncep_gfswave016": "GFS"}
+WAVE_MODELS = {"ecmwf_wam": "ECMWF", "meteofrance_wave": "法國", "dwd_gwam": "德國", "ncep_gfswave016": "GFS"}
 WIND_MODELS = {
     "ecmwf_ifs025": "ECMWF", "gfs_seamless": "GFS", "icon_seamless": "ICON", "jma_seamless": "JMA",
     "gem_seamless": "GEM", "ukmo_seamless": "UKMO", "meteofrance_seamless": "MeteoFrance", "cma_grapes_global": "CMA",
