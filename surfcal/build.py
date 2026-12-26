@@ -2,6 +2,7 @@
 import html
 import sys
 import tomllib
+import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -159,30 +160,62 @@ def build_index(spots, base=BASE_URL):
     for s in spots:
         https = f"{base}{s['slug']}.ics"
         webcal = "webcal://" + https.split("://", 1)[1]
-        rows.append(f"""<li><strong>{html.escape(s['name'])}</strong>
-  <a href="{webcal}">訂閱（Apple / Outlook）</a> ·
-  <a href="https://calendar.google.com/calendar/r?cid={webcal}">加到 Google 日曆</a> ·
-  <a href="{https}">https 連結</a></li>""")
+        # 手機上 calendar.google.com 的連結會被 Google 日曆 App 攔截，而 App 不支援訂閱網址又會把人彈回瀏覽器；
+        # 所以手機改成「複製網址」，讓使用者自己貼到瀏覽器網址列（手動輸入的網址不會被 App 攔截）。
+        google = "https://calendar.google.com/calendar/u/0/r?cid=" + urllib.parse.quote(https, safe="")
+        rows.append(f"""<li><strong>{html.escape(s['name'])}</strong><br>
+  <a class="desktop-only" href="{google}">加到 Google 日曆</a>
+  <button class="mobile-only" type="button" data-url="{google}">📋 複製 Google 訂閱網址</button>
+  <a class="ios-only" href="{webcal}">📅 用 iPhone 日曆訂閱</a>
+  <a class="desktop-only" href="{webcal}">訂閱（Apple / Outlook）</a>
+  · <a href="{https}">https 連結</a></li>""")
     return f"""<!doctype html>
 <html lang="zh-Hant-TW"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>台灣衝浪日曆</title>
-<style>body{{font-family:system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;line-height:1.7}}li{{margin:.6rem 0}}code{{background:#eee;padding:0 .3rem;word-break:break-all}}</style>
+<style>body{{font-family:system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;line-height:1.7}}li{{margin:.8rem 0}}
+button{{font:inherit;padding:.3rem .7rem;margin:.2rem 0}}
+.mobile-only,.ios-only,.android-only{{display:none}}
+body.ios .mobile-only,body.android .mobile-only,body.ios .ios-only,body.android .android-only{{display:revert}}
+body.ios .desktop-only,body.android .desktop-only{{display:none}}</style>
 </head><body>
+<script>
+const ua = navigator.userAgent;
+const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+document.body.className = ios ? "ios" : /Android/.test(ua) ? "android" : "desktop";
+</script>
 <h1>🌊 台灣衝浪日曆</h1>
 <p>每個浪點一個可訂閱的日曆。每天一個全天事件，標題顯示早（06–10）與午（14–17）的 1–5 星評分，內容列出各家預報模式的浪高、週期、浪向、風速與風向，以及共識值與潮汐。資料每天約 04:30 與 16:30 更新。</p>
+<p class="mobile-only"><strong>手機請先看下方「如何訂閱」。</strong>Google 日曆 App 不能用網址訂閱，直接點 Google 連結會在 App 和瀏覽器之間跳來跳去，所以這裡改成複製網址。</p>
 <h2>浪點</h2>
 <ul>
 {chr(10).join(rows)}
 </ul>
 <h2>如何訂閱</h2>
-<h3>Google 日曆</h3>
-<p>點「加到 Google 日曆」即可。或在電腦版 Google 日曆左側「其他日曆」旁按「＋」→「透過網址新增」，貼上 https 連結。</p>
-<p><strong>注意：</strong>Google 對訂閱日曆的更新頻率由 Google 決定，通常每 12–24 小時才更新一次，所以看到的可能不是最新預報。想看最新的，請直接開本頁的 .ics 或用 Apple 日曆。</p>
-<h3>Apple 日曆（iPhone / Mac）</h3>
-<p>點「訂閱（Apple / Outlook）」會直接開啟日曆 App。或在 iPhone「設定」→「日曆」→「帳號」→「加入帳號」→「其他」→「加入已訂閱的行事曆」，貼上 https 連結。Mac 可在日曆 App 選「檔案」→「新增行事曆訂閱」，並把自動重新整理設為每小時。</p>
+<h3>Google 日曆（電腦）</h3>
+<p>點「加到 Google 日曆」，在跳出的視窗按「新增」。或在 Google 日曆左側「其他日曆」旁按「＋」→「透過網址新增」，貼上 https 連結。</p>
+<h3>Google 日曆（Android 手機）</h3>
+<ol>
+<li>按浪點下方的「📋 複製 Google 訂閱網址」。</li>
+<li>打開 Chrome，按右上角「⋮」，勾選「電腦版網站」。</li>
+<li>點網址列，<strong>貼上</strong>剛剛複製的網址後前往（用貼上的不會被 Google 日曆 App 攔截）。</li>
+<li>登入 Google 帳號，出現「要新增這個日曆嗎？」時按「新增」。</li>
+<li>回到 Google 日曆 App：左上角「☰」→「設定」→ 點新加入的日曆 → 打開「同步處理」，日曆才會出現在 App 裡。</li>
+</ol>
+<h3>iPhone</h3>
+<p><strong>最簡單：</strong>按「📅 用 iPhone 日曆訂閱」→「訂閱」→「完成」，就會出現在 iPhone 內建「日曆」App。注意：這種訂閱只存在 iPhone / iCloud，不會同步到 Google 日曆。</p>
+<p><strong>要放進 Google 日曆：</strong>按「📋 複製 Google 訂閱網址」→ 在 Safari 網址列貼上前往 → 按網址列左邊的「大小」圖示選「要求電腦版網站」→ 登入後按「新增」。之後在 iPhone 的「設定」→「日曆」→「帳號」加入 Google 帳號並開啟「行事曆」，就能在內建日曆 App 看到。</p>
+<p><strong>注意：</strong>Google 對訂閱日曆的更新頻率由 Google 決定，通常每 12–24 小時才更新一次，所以看到的可能不是最新預報。想看較新的預報，用 iPhone 內建日曆訂閱更新較快。</p>
+<h3>Mac</h3>
+<p>點「訂閱（Apple / Outlook）」，或在日曆 App 選「檔案」→「新增行事曆訂閱」貼上 https 連結，並把自動重新整理設為每小時。</p>
 <h2>說明</h2>
 <p>星等是依浪高、週期、浪向、風向風速（離岸 / 側風 / 向岸）與潮汐的固定規則計算的多模式共識（中位數），不是 AI，僅供參考，下水前請自行確認現場狀況。海浪與風資料來自 <a href="https://open-meteo.com/">Open-Meteo</a>，潮汐來自中央氣象署開放資料。</p>
+<script>
+document.querySelectorAll("button[data-url]").forEach(b => b.onclick = async () => {{
+  try {{ await navigator.clipboard.writeText(b.dataset.url); b.textContent = "✓ 已複製，請到瀏覽器網址列貼上"; }}
+  catch (e) {{ prompt("請長按複製這個網址：", b.dataset.url); }}
+}});
+</script>
 </body></html>
 """
 

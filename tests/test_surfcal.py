@@ -101,6 +101,9 @@ def test_full_build_produces_valid_ics(tmp_path, monkeypatch):
     index = (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
     assert "webcal://byc781.github.io/surf-calendar/zhongjiao.ics" in index
     assert "https://byc781.github.io/surf-calendar/zhongjiao.ics" in index
+    # 手機版不能直接連 Google（會被 App 攔截），只能複製；cid 要編碼
+    assert "calendar/u/0/r?cid=https%3A%2F%2Fbyc781.github.io%2Fsurf-calendar%2Fzhongjiao.ics" in index
+    assert 'class="mobile-only" type="button" data-url="https://calendar.google.com/calendar/u/0/r?cid=' in index
 
 
 def test_real_spots_file_is_valid():
