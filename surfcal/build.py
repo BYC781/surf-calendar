@@ -123,6 +123,8 @@ def describe(spot, day, generated):
         level, trend = w["tide"]
         tide = f"｜{tide_word(level, trend)}" if level is not None else ""
         lines.append(f"{name} {star_str(w['stars'])} {wave}｜{wind}{tide}")
+    if day["tide_extremes"]:  # 已依時間排序、只含當天（forecast_spot 篩過）
+        lines.append("潮汐 " + " · ".join(f"{k[0]} {t:%H:%M}" for t, k, _ in day["tide_extremes"]))
     names = list(day["windows"])
 
     def per_model(models, key, fmt):

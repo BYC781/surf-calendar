@@ -125,7 +125,8 @@ def test_describe_matches_approved_format():
     """業主核定的描述範例。"""
     def win(stars, c, waves, winds, tide):
         return {"stars": stars, "consensus": c, "waves": waves, "winds": winds, "tide": tide}
-    day = {"date": date(2026, 12, 27), "tide_extremes": [], "windows": {
+    day = {"date": date(2026, 12, 27), "tide_extremes": [(datetime(2026, 12, 27, h, m), k, 0) for h, m, k in
+                                                     [(5, 12, "乾潮"), (11, 30, "滿潮"), (17, 40, "乾潮"), (23, 55, "滿潮")]], "windows": {
         "早": win(4, {"h": 0.9, "p": 8.4, "wave_dir": 61, "kt": 3.0, "wind_dir": 225, "gust": 5},
                   {"ecmwf_wam": (1.2, 8, 60), "meteofrance_wave": (1.0, 8, 60), "dwd_gwam": (0.8, 8, 60), "ncep_gfswave016": (0.7, 8, 60)},
                   {"ecmwf_ifs025": (4, 270, 6), "gfs_seamless": (1, 180, 2), "icon_seamless": (3, 225, 5), "jma_seamless": (7, 90, None),
@@ -140,6 +141,7 @@ def test_describe_matches_approved_format():
     assert build.describe(spot, day, datetime(2026, 12, 27, 4, 30)) == "\n".join([
         "早 ★★★★☆ 浪 0.9m 8秒 東北東｜風 3kt 西南 側風｜漲潮",
         "午 ★★★☆☆ 浪 0.8m 8秒 東北東｜風 4kt 東南東 向岸｜乾潮",
+        "潮汐 乾 05:12 · 滿 11:30 · 乾 17:40 · 滿 23:55",
         "",
         "各家浪高（早／午）",
         "ECMWF 1.2／1.0 · 法國 1.0／0.8 · 德國 0.8／0.7 · GFS 0.7／0.6",
