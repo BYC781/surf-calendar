@@ -86,19 +86,19 @@ def test_full_build_produces_valid_ics(tmp_path, monkeypatch):
     assert first.decoded("DTSTART") == day0
     desc = str(first["DESCRIPTION"])
     assert desc.splitlines()[:-1] == [  # 德國模式資料全空要顯示「—」；沒潮汐就不寫潮汐
-        "早 ★★★★★ 浪 1.2m 10秒 北北東｜風 6kt 南南西 離岸",
-        "午 ★★★★★ 浪 1.2m 10秒 北北東｜風 6kt 南南西 離岸",
+        "早 ★★★★★ 浪 1.2m 10秒 北北東｜風 3.1m/s 南南西 離岸",
+        "午 ★★★★★ 浪 1.2m 10秒 北北東｜風 3.1m/s 南南西 離岸",
         "",
         "各家浪高（早／午）",
         "ECMWF 1.2／1.2 · 法國 —／— · 德國 —／— · GFS —／—",
-        "各家風速（早／午，kt）",
-        "ECMWF 6南／6南 · GFS 6南／6南 · ICON —／— · JMA —／—",
+        "各家風速（早／午，m/s）",
+        "ECMWF 3.1南／3.1南 · GFS 3.1南／3.1南 · ICON —／— · JMA —／—",
         "模式意見：浪一致、風一致",
         "",
     ]
     assert desc.splitlines()[-1].startswith("更新 ")
     outlook_ev = events[-1]
-    assert str(outlook_ev["SUMMARY"]) == "📅 下週天氣展望"
+    assert str(outlook_ev["SUMMARY"]) == "Week 53 天氣展望"
     assert outlook_ev.decoded("DTSTART") == day0 and outlook_ev.decoded("DTEND") == day0 + timedelta(days=7)
     assert str(outlook_ev["DESCRIPTION"]) == "下週好浪。"
 
@@ -139,14 +139,14 @@ def test_describe_matches_approved_format():
     }}
     spot = dict(SPOT, offshore_wind=[240, 330])
     assert build.describe(spot, day, datetime(2026, 12, 27, 4, 30)) == "\n".join([
-        "早 ★★★★☆ 浪 0.9m 8秒 東北東｜風 3kt 西南 側風｜漲潮",
-        "午 ★★★☆☆ 浪 0.8m 8秒 東北東｜風 4kt 東南東 向岸｜乾潮",
+        "早 ★★★★☆ 浪 0.9m 8秒 東北東｜風 1.5m/s 西南 側風｜漲潮",
+        "午 ★★★☆☆ 浪 0.8m 8秒 東北東｜風 2.0m/s 東南東 向岸｜乾潮",
         "潮汐 乾 05:12 · 滿 11:30 · 乾 17:40 · 滿 23:55",
         "",
         "各家浪高（早／午）",
         "ECMWF 1.2／1.0 · 法國 1.0／0.8 · 德國 0.8／0.7 · GFS 0.7／0.6",
-        "各家風速（早／午，kt）",
-        "ECMWF 4西／2東 · GFS 1南／3東南 · ICON 3西南／3東南 · JMA 7東／8東南",
+        "各家風速（早／午，m/s）",
+        "ECMWF 2.1西／1.0東 · GFS 0.5南／1.5東南 · ICON 1.5西南／1.5東南 · JMA 3.6東／4.1東南",
         "模式意見：浪一致、風分歧",
         "",
         "更新 12/27 04:30",

@@ -104,6 +104,10 @@ def agreement(day):
     return f"模式意見：浪{'一致' if wave_ok else '分歧'}、風{'一致' if wind_ok else '分歧'}"
 
 
+def ms(kt):  # 內部算分用 kt，只在顯示時換成 m/s
+    return f"{kt * 0.514:.1f}"
+
+
 def describe(spot, day, generated):
     lines = []
     for name, w in day["windows"].items():
@@ -116,7 +120,7 @@ def describe(spot, day, generated):
             wave += f" {round(c['p'])}秒"
         if c["wave_dir"] is not None:
             wave += f" {score.dir_name(c['wave_dir'])}"
-        wind = "風 —" if c["kt"] is None else f"風 {round(c['kt'])}kt"
+        wind = "風 —" if c["kt"] is None else f"風 {ms(c['kt'])}m/s"
         if c["kt"] is not None and c["wind_dir"] is not None:
             kind = score.WIND_KIND[score.wind_kind(c["wind_dir"], spot["offshore_wind"])]
             wind += f" {score.dir_name(c['wind_dir'])} {kind}"
@@ -138,9 +142,9 @@ def describe(spot, day, generated):
         "",
         f"各家浪高（{'／'.join(names)}）",
         per_model(sources.WAVE_MODELS.items(), "waves", lambda v: f"{v[0]:.1f}"),
-        f"各家風速（{'／'.join(names)}，kt）",
+        f"各家風速（{'／'.join(names)}，m/s）",
         per_model([(m, sources.WIND_MODELS[m]) for m in SHOWN_WIND], "winds",
-                  lambda v: f"{round(v[0])}" + (score.dir8(v[1]) if v[1] is not None else "")),
+                  lambda v: ms(v[0]) + (score.dir8(v[1]) if v[1] is not None else "")),
         agreement(day),
         "",
         f"更新 {generated.month}/{generated.day} {generated:%H:%M}",
@@ -177,7 +181,7 @@ def build_calendar(spot, days, outlook, generated):
         ev.add("dtstamp", stamp)
         ev.add("dtstart", outlook["week_start"])
         ev.add("dtend", outlook["week_start"] + timedelta(days=7))
-        ev.add("summary", "📅 下週天氣展望")
+        ev.add("summary", f"Week {outlook['week_start'].isocalendar()[1]} 天氣展望")
         ev.add("description", outlook["text"])
         ev.add("transp", "TRANSPARENT")
         cal.add_component(ev)
